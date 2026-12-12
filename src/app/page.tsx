@@ -1,53 +1,12 @@
 import Link from "next/link";
-import { db, initDatabase } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { BOOKS } from "@/lib/mockData";
 import { ArchivalFolderStack } from "@/components/ArchivalFolderStack";
 import { BookCard } from "@/components/BookCard";
 import { ArrowRight, Search } from "lucide-react";
 
-export const dynamic = "force-dynamic";
-
-interface BookRow {
-  id: string;
-  title: string;
-  author: string;
-  coverImage: string | null;
-  categoryName: string;
-  categorySlug: string;
-  totalCopies: number;
-  availableCopies: number;
-}
-
-function queryBooks(whereClause: string, orderClause: string, limit = 8) {
-  const rows = db
-    .prepare(
-      `SELECT b.id, b.title, b.author, b.coverImage,
-              c.name as categoryName, c.slug as categorySlug,
-              (SELECT COUNT(*) FROM BookCopy bc WHERE bc.bookId = b.id) as totalCopies,
-              (SELECT COUNT(*) FROM BookCopy bc WHERE bc.bookId = b.id AND bc.status = 'AVAILABLE') as availableCopies
-       FROM Book b
-       JOIN Category c ON b.categoryId = c.id
-       WHERE b.isArchived = 0 ${whereClause}
-       ORDER BY ${orderClause}
-       LIMIT ?`
-    )
-    .all(limit) as unknown as BookRow[];
-
-  return rows.map((r) => ({ ...r }));
-}
-
-export default async function LandingPage() {
-  initDatabase();
-  const user = await getCurrentUser();
-
-  const stackBooks = queryBooks("", "b.borrowCount DESC", 8);
-  const featuredBooks = queryBooks("AND b.featured = 1", "b.createdAt DESC", 4);
-
-  const portalHref = user
-    ? user.role === "STUDENT"
-      ? "/student"
-      : "/librarian"
-    : "/login";
+export default function LandingPage() {
+  const stackBooks = [...BOOKS].sort((a, b) => b.borrowCount - a.borrowCount).slice(0, 8);
+  const featuredBooks = BOOKS.filter((b) => b.featured).slice(0, 4);
 
   return (
     <div className="min-h-screen bg-[#121212] text-[#FAF9F6]">
@@ -80,26 +39,15 @@ export default async function LandingPage() {
           </div>
 
           <div className="flex items-center gap-5">
-            {user ? (
-              <Link
-                href={portalHref}
-                className="rounded-full bg-[#54212B] px-4 py-2 text-xs font-semibold text-[#FAF9F6] hover:bg-[#6E2C39] transition-colors"
-              >
-                Open Portal
-              </Link>
-            ) : (
-              <>
-                <Link href="/login" className="hover:text-[#FAF9F6] transition-colors">
-                  Sign in
-                </Link>
-                <Link
-                  href="/register"
-                  className="rounded-full border border-[#404040] px-4 py-1.5 text-[#FAF9F6] hover:border-[#FAF9F6] transition-colors"
-                >
-                  Sign up
-                </Link>
-              </>
-            )}
+            <Link href="/login" className="hover:text-[#FAF9F6] transition-colors">
+              Sign in
+            </Link>
+            <Link
+              href="/register"
+              className="rounded-full border border-[#404040] px-4 py-1.5 text-[#FAF9F6] hover:border-[#FAF9F6] transition-colors"
+            >
+              Sign up
+            </Link>
           </div>
         </div>
       </header>
@@ -114,7 +62,7 @@ export default async function LandingPage() {
             Explore Beyond The Pages.
           </h1>
           <p className="mt-4 text-sm sm:text-base text-[#A3A3A3] max-w-xl">
-            Hover or select any archival folder below to inspect live library holdings, or enter
+            Hover or select any archival folder below to inspect library holdings, or enter
             the full collection.
           </p>
         </div>

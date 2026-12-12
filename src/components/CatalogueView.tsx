@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { BookCard, BookCardProps } from "./BookCard";
+import { useState, useMemo } from "react";
+import { BOOKS, CATEGORIES } from "@/lib/mockData";
+import { BookCard } from "./BookCard";
 import { Search, SlidersHorizontal, BookOpen } from "lucide-react";
-
-interface Category {
-  id: string;
-  name: string;
-  slug: string;
-}
 
 export function CatalogueView({
   initialCategory = "all",
@@ -19,60 +14,52 @@ export function CatalogueView({
   initialSort?: string;
   basePath?: string;
 }) {
-  const [books, setBooks] = useState<BookCardProps[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState(initialSort);
   const [availableOnly, setAvailableOnly] = useState(false);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch("/api/categories")
-      .then((res) => res.json())
-      .then((data) => setCategories(data.categories || []))
-      .catch(() => {});
-  }, []);
+  const books = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    let filtered = BOOKS.filter((b) => {
+      if (category !== "all" && b.categorySlug !== category) return false;
+      if (availableOnly && b.availableCopies < 1) return false;
+      if (query) {
+        return (
+          b.title.toLowerCase().includes(query) ||
+          b.author.toLowerCase().includes(query) ||
+          b.isbn.toLowerCase().includes(query) ||
+          b.categoryName.toLowerCase().includes(query)
+        );
+      }
+      return true;
+    });
 
-  const fetchBooks = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (q) params.set("q", q);
-      if (category && category !== "all") params.set("category", category);
-      if (sort) params.set("sort", sort);
-      if (availableOnly) params.set("availableOnly", "true");
-
-      const res = await fetch(`/api/books?${params.toString()}`);
-      const data = await res.json();
-      setBooks(data.books || []);
-    } catch {
-      setBooks([]);
-    } finally {
-      setLoading(false);
+    if (sort === "alphabetical") {
+      filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sort === "most_borrowed") {
+      filtered = [...filtered].sort((a, b) => b.borrowCount - a.borrowCount);
+    } else if (sort === "available") {
+      filtered = [...filtered].sort((a, b) => b.availableCopies - a.availableCopies);
+    } else if (sort === "category") {
+      filtered = [...filtered].sort((a, b) => a.categoryName.localeCompare(b.categoryName));
     }
-  }, [q, category, sort, availableOnly]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchBooks();
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [fetchBooks]);
+    return filtered;
+  }, [q, category, sort, availableOnly]);
 
   return (
     <div className="space-y-8">
-      {/* Search & Filter Bar */}
-      <div className="border border-[#E2D9C8] bg-[#EFE9DE]/60 p-5 space-y-4">
+      <div className="rounded-2xl border border-[#EAE7E1] bg-[#FFFFFF] p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-5 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#82776B]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#85817B]" />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search by title, author, ISBN, or keywords..."
-              className="w-full border border-[#D6CEC2] bg-[#F8F5EF] pl-10 pr-4 py-2.5 text-sm text-[#292522] focus:border-[#54212B] focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE7E1] bg-[#FAF9F6] pl-10 pr-4 py-2.5 text-sm text-[#242323] focus:border-[#54212B] focus:outline-none"
             />
           </div>
 
@@ -80,10 +67,10 @@ export function CatalogueView({
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full border border-[#D6CEC2] bg-[#F8F5EF] px-3.5 py-2.5 text-sm text-[#292522] focus:border-[#54212B] focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE7E1] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242323] focus:border-[#54212B] focus:outline-none"
             >
               <option value="all">All Categories</option>
-              {categories.map((cat) => (
+              {CATEGORIES.map((cat) => (
                 <option key={cat.id} value={cat.slug}>
                   {cat.name}
                 </option>
@@ -95,7 +82,7 @@ export function CatalogueView({
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="w-full border border-[#D6CEC2] bg-[#F8F5EF] px-3.5 py-2.5 text-sm text-[#292522] focus:border-[#54212B] focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE7E1] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#242323] focus:border-[#54212B] focus:outline-none"
             >
               <option value="recent">Recently Added</option>
               <option value="alphabetical">Alphabetical</option>
@@ -106,7 +93,7 @@ export function CatalogueView({
           </div>
 
           <div className="md:col-span-2 flex items-center">
-            <label className="flex items-center gap-2.5 text-xs font-medium uppercase tracking-[0.12em] text-[#30221D] cursor-pointer">
+            <label className="flex items-center gap-2.5 text-xs font-medium uppercase tracking-[0.12em] text-[#242323] cursor-pointer">
               <input
                 type="checkbox"
                 checked={availableOnly}
@@ -119,14 +106,7 @@ export function CatalogueView({
         </div>
       </div>
 
-      {/* Results */}
-      {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-7">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-[#EAE7E1] bg-[#F0EDE7]/50 h-80 animate-pulse" />
-          ))}
-        </div>
-      ) : books.length === 0 ? (
+      {books.length === 0 ? (
         <div className="rounded-2xl border border-[#EAE7E1] bg-[#FFFFFF] py-20 text-center px-6">
           <BookOpen className="mx-auto h-10 w-10 text-[#B4935A] mb-4" strokeWidth={1.25} />
           <h3 className="font-display text-2xl font-semibold text-[#242323]">No Volumes Found</h3>
@@ -148,7 +128,17 @@ export function CatalogueView({
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-7">
           {books.map((book) => (
-            <BookCard key={book.id} {...book} href={`${basePath}/${book.id}`} />
+            <BookCard
+              key={book.id}
+              id={book.id}
+              title={book.title}
+              author={book.author}
+              coverImage={book.coverImage}
+              category={{ name: book.categoryName, slug: book.categorySlug }}
+              totalCopies={book.totalCopies}
+              availableCopies={book.availableCopies}
+              href={`${basePath}/${book.id}`}
+            />
           ))}
         </div>
       )}
