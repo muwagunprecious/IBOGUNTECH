@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --color-burgundy: #54212B;
+  --color-burgundy-dark: #3D161E;
+  --color-background: #FAF9F6;
+  --color-surface: #FFFFFF;
+  --color-secondary: #F0EDE7;
+  --color-text: #242323;
+  --color-muted: #85817B;
+  --color-gold: #B4935A;
+  --color-border: #EAE7E1;
+
+  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --background: #FAF9F6;
+  --foreground: #242323;
+}
+
+body {
+  background-color: #FAF9F6;
+  color: #242323;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+/* 3D Book Floating Animations */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotateX(8deg) rotateY(-18deg); }
+  50% { transform: translateY(-14px) rotateX(10deg) rotateY(-14deg); }
+}
+
+@keyframes floatMedium {
+  0%, 100% { transform: translateY(0px) rotateX(4deg) rotateY(16deg); }
+  50% { transform: translateY(-10px) rotateX(7deg) rotateY(20deg); }
+}
+
+@keyframes floatFast {
+  0%, 100% { transform: translateY(0px) rotateX(-6deg) rotateY(-10deg); }
+  50% { transform: translateY(-8px) rotateX(-3deg) rotateY(-6deg); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 7s ease-in-out infinite;
+}
+
+.animate-float-medium {
+  animation: floatMedium 5.5s ease-in-out infinite;
+}
+
+.animate-float-fast {
+  animation: floatFast 6s ease-in-out infinite;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

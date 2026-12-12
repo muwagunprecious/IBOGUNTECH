@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("STUDENT") // ADMIN | LIBRARIAN | STUDENT
+  status       String   @default("ACTIVE")  // ACTIVE | SUSPENDED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  studentProfile   StudentProfile?
+  librarianProfile LibrarianProfile?
+
+  borrowRequests       BorrowRequest[]     @relation("StudentRequests")
+  reviewedRequests     BorrowRequest[]     @relation("ReviewerRequests")
+  borrowTransactions   BorrowTransaction[] @relation("StudentTransactions")
+  issuedTransactions   BorrowTransaction[] @relation("IssuerTransactions")
+  returnedTransactions BorrowTransaction[] @relation("ReturnerTransactions")
+  renewalRequests      RenewalRequest[]    @relation("StudentRenewals")
+  reviewedRenewals     RenewalRequest[]    @relation("ReviewerRenewals")
+  notifications        Notification[]
+  activityLogs         ActivityLog[]
+  penalties            Penalty[]
+}
+
+model StudentProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName     String
+  matricNumber String   @unique
+  department   String
+  faculty      String
+  level        String
+  phone        String?
+  avatarUrl    String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model LibrarianProfile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName   String
+  staffId    String   @unique
+  department String   @default("University Library")
+  phone      String?
+  avatarUrl  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  books Book[]
+}
+
+model Book {
+  id              String   @id @default(cuid())
+  title           String
+  author          String
+  isbn            String   @unique
+  publisher       String
+  publicationYear Int
+  edition         String   @default("1st Edition")
+  language        String   @default("English")
+  summary         String
+  description     String
+  coverImage      String?
+  shelfLocation   String
+  categoryId      String
+  category        Category @relation(fields: [categoryId], references: [id])
+  isArchived      Boolean  @default(false)
+  featured        Boolean  @default(false)
+  borrowCount     Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  copies             BookCopy[]
+  borrowRequests     BorrowRequest[]
+  borrowTransactions BorrowTransaction[]
+}
+
+model BookCopy {
+  id              String   @id @default(cuid())
+  bookId          String
+  book            Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  accessionNumber String   @unique
+  status          String   @default("AVAILABLE") // AVAILABLE | RESERVED | ISSUED | LOST | DAMAGED | MAINTENANCE
+  conditionNotes  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  transactions BorrowTransaction[]
+}
+
+model BorrowRequest {
+  id              String    @id @default(cuid())
+  studentId       String
+  student         User      @relation("StudentRequests", fields: [studentId], references: [id], onDelete: Cascade)
+  bookId          String
+  book            Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED | FULFILLED
+  notes           String?
+  rejectionReason String?
+  requestedAt     DateTime  @default(now())
+  reviewedAt      DateTime?
+  reviewedById    String?
+  reviewedBy      User?     @relation("ReviewerRequests", fields: [reviewedById], references: [id])
+
+  transaction BorrowTransaction?
+}
+
+model BorrowTransaction {
+  id               String         @id @default(cuid())
+  requestId        String?        @unique
+  request          BorrowRequest? @relation(fields: [requestId], references: [id])
+  studentId        String
+  student          User           @relation("StudentTransactions", fields: [studentId], references: [id], onDelete: Cascade)
+  bookId           String
+  book             Book           @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  copyId           String
+  copy             BookCopy       @relation(fields: [copyId], references: [id])
+  issuedById       String
+  issuedBy         User           @relation("IssuerTransactions", fields: [issuedById], references: [id])
+  returnedToId     String?
+  returnedTo       User?          @relation("ReturnerTransactions", fields: [returnedToId], references: [id])
+  issuedAt         DateTime       @default(now())
+  expectedReturnAt DateTime
+  returnedAt       DateTime?
+  status           String         @default("ISSUED") // ISSUED | RETURNED | OVERDUE
+  renewalCount     Int            @default(0)
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  renewals  RenewalRequest[]
+  penalties Penalty[]
+}
+
+model RenewalRequest {
+  id            String            @id @default(cuid())
+  transactionId String
+  transaction   BorrowTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       User              @relation("StudentRenewals", fields: [studentId], references: [id], onDelete: Cascade)
+  status        String            @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedDays Int               @default(7)
+  reason        String?
+  reviewedById  String?
+  reviewedBy    User?             @relation("ReviewerRenewals", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  createdAt     DateTime          @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO | SUCCESS | WARNING | DANGER
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    String
+  createdAt  DateTime @default(now())
+}
+
+model LibrarySettings {
+  id                      String   @id @default("default")
+  libraryName             String   @default("Olabisi Onabanjo University Digital Library")
+  libraryEmail            String   @default("library@oouagoiwoye.edu.ng")
+  libraryPhone            String   @default("+234 (0) 803 123 4567")
+  libraryAddress          String   @default("Main Campus, Ago-Iwoye, Ogun State, Nigeria")
+  maxBooksPerStudent      Int      @default(4)
+  borrowDurationDays      Int      @default(14)
+  maxRenewals             Int      @default(2)
+  allowRenewals           Boolean  @default(true)
+  enableOverduePenalties  Boolean  @default(true)
+  penaltyPerDay           Float    @default(100)
+  gracePeriodDays         Int      @default(1)
+  allowRequestsWithOverdue Boolean @default(false)
+  lowInventoryThreshold   Int      @default(2)
+  updatedAt               DateTime @updatedAt
+}
+
+model Penalty {
+  id            String            @id @default(cuid())
+  transactionId String
+  transaction   BorrowTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  amount        Float
+  reason        String
+  status        String            @default("UNPAID") // UNPAID | PAID | WAIVED
+  createdAt     DateTime          @default(now())
+  paidAt        DateTime?
+}
